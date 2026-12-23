@@ -35,19 +35,24 @@ Future<ImagePickResult> pickImage() async {
 
   try {
     // Check the size before reading, so a huge file is rejected rather than
-    // pulled into memory first.
-    if (await file.length() > _maxUploadBytes) {
-      final mb = (await file.length() / (1024 * 1024)).toStringAsFixed(1);
-      return ImagePickResult(
-        error: 'That image is ${mb}MB. Please use one under 3MB.',
-      );
-    }
+    // pulled into memory first. The platform may not know the size, so the
+    // bytes are checked as well.
+    final size = await file.length();
+    if (size != null && size > _maxUploadBytes) return _tooLarge(size);
 
     final bytes = await file.readAsBytes();
+    if (bytes.length > _maxUploadBytes) return _tooLarge(bytes.length);
     return ImagePickResult(
       upload: ImageUpload(filename: file.name, bytes: bytes),
     );
   } catch (err) {
     return ImagePickResult(error: 'That file could not be read: $err');
   }
+}
+
+ImagePickResult _tooLarge(int size) {
+  final mb = (size / (1024 * 1024)).toStringAsFixed(1);
+  return ImagePickResult(
+    error: 'That image is ${mb}MB. Please use one under 3MB.',
+  );
 }
